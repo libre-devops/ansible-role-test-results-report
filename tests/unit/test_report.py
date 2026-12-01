@@ -354,6 +354,73 @@ def test_comparison_by_label_finds_regressions_fixes_and_missing_checks(tmp_path
     assert "## Changes since the previous report" in markdown and "**Not reported**" in markdown
 
 
+def compared(tmp_path, before_checks, now_checks, policy=None):
+    """A report on now_checks compared with one on before_checks, both from a host labelled rhel9."""
+    first, second = tmp_path / "first", tmp_path / "second"
+    write_host(first, "old-vm", [suite(before_checks)], label="rhel9")
+    report_for(first, title="101.26091")
+    write_host(second, "new-vm", [suite(now_checks)], label="rhel9")
+    return report_for(second, policy, compare_to=str(first / "test-results.json"))
+
+
+def test_metric_changes_give_each_number_before_and_now_largest_change_first(tmp_path):
+    before = [
+        check("usage", metrics={"cpu_percent": 0.54, "memory_mib": 371, "processes": 3, "old_metric": 1}),
+        check("scan", metrics={"duration_seconds": 40, "errors": 0}),
+    ]
+    now = [
+        check("usage", metrics={"cpu_percent": 0.71, "memory_mib": 371, "processes": 3, "new_metric": 2}),
+        check("scan", metrics={"duration_seconds": 30, "errors": 2}),
+    ]
+    _, report = compared(tmp_path, before, now)
+    c = report["comparison"]
+    assert c["metrics_unchanged"] == 2  # memory_mib and processes
+    moved = [(m["id"], m["metric"], m["kind"], m["change"], m["change_percent"]) for m in c["metrics"]]
+    assert moved == [
+        ("scan", "errors", "rose", 2, None),  # from zero: no percentage, and first
+        ("usage", "cpu_percent", "rose", 0.17, 31.48),
+        ("scan", "duration_seconds", "fell", -10, -25.0),
+        ("usage", "new_metric", "new", None, None),
+        ("usage", "old_metric", "gone", None, None),
+    ]
+    assert c["metrics"][1]["before"] == 0.54 and c["metrics"][1]["now"] == 0.71 and c["metrics"][1]["limit"] is None
+    markdown = (tmp_path / "second" / "test-results.md").read_text()
+    assert "### What changed in the numbers" in markdown
+    assert "3 changed, 2 unchanged, 1 new, 1 no longer reported." in markdown
+    assert "| `cpu_percent` | 0.54 | 0.71 | +0.17 (+31.5%) |" in markdown
+    assert "| `errors` | 0 | 2 | +2 (from zero) |" in markdown
+    html = (tmp_path / "second" / "test-results.html").read_text()
+    assert "What changed in the numbers" in html and 'data-value="0000000031.4800"' in html
+    line = next(x for x in trr.console_lines(report, {}) if x.startswith("Since "))
+    assert line == (
+        "Since 101.26091: 0 regressed, 0 fixed; 3 numbers changed, 2 unchanged; the most: rhel9 scan errors 0 to 2 (from zero)."
+    )
+
+
+def test_metric_changes_leave_out_skipped_checks_and_say_what_a_limit_made_of_them(tmp_path):
+    before = [check("usage", metrics={"memory_mib": 400, "cpu_percent": 1}), check("eicar", metrics={"seconds": 1})]
+    now = [check("usage", metrics={"memory_mib": 520, "cpu_percent": 1.1}), check("eicar", "skipped")]
+    limits = [
+        {"check": "usage", "metric": "memory_mib", "max_increase_percent": 20},
+        {"check": "usage", "metric": "cpu_percent", "max_increase_percent": 20},
+    ]
+    _, report = compared(tmp_path, before, now, {"limits": limits})
+    by_metric = {m["metric"]: m for m in report["comparison"]["metrics"]}
+    assert set(by_metric) == {"memory_mib", "cpu_percent"}  # nothing from the skipped check
+    assert by_metric["memory_mib"]["limit"] == "breached" and by_metric["cpu_percent"]["limit"] == "within"
+    assert "| **Breached** |" in (tmp_path / "second" / "test-results.md").read_text()
+
+
+def test_no_numbers_section_without_a_comparison_or_without_metrics(tmp_path):
+    write_host(tmp_path, "vm1", [suite([check("a", metrics={"cpu_percent": 1})])])
+    _, report = report_for(tmp_path)
+    assert report["comparison"] is None
+    assert "What changed in the numbers" not in (tmp_path / "test-results.md").read_text()
+    _, report = compared(tmp_path / "again", [check("a")], [check("a")])
+    assert report["comparison"]["metrics"] == [] and report["comparison"]["metrics_unchanged"] == 0
+    assert "What changed in the numbers" not in (tmp_path / "again" / "second" / "test-results.md").read_text()
+
+
 def test_compare_to_must_be_a_report(tmp_path):
     (tmp_path / "other.json").write_text("{}")
     with pytest.raises(trr.RequestError, match="is not a libre_devops.test_results_report/v1 report"):

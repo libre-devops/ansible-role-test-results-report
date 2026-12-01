@@ -4,6 +4,13 @@ Notable changes to this role. The format follows [Keep a Changelog](https://keep
 
 ## Unreleased
 
+## 1.1.0 - 2026-12-01
+
+### Added
+
+- What changed in the numbers: a report compared with an earlier one lists, for every metric of a check that ran in both, its value then and now and the change, absolute and in per cent, largest relative change first, with metrics only one report has marked new or no longer reported and any limit's verdict alongside. In the HTML and Markdown, in the JSON as `comparison.metrics` (with `comparison.metrics_unchanged`), and as a line in the console summary. The report's JSON Schema has both fields.
+- Number columns in the HTML are right aligned.
+
 ## 1.0.1 - 2026-11-16
 
 ### Added

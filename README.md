@@ -274,6 +274,19 @@ Results are matched on the host's **label**, the suite and the check id. Release
 test_results_report_host_label: rhel9
 ```
 
+The report also says **what changed in the numbers**: for every metric of a check that ran in both reports, its value then and now and the change, absolute and in per cent, with the largest relative change first and a note of any limit that judged it. A metric that only one report has is listed as new or no longer reported; one that did not move is only counted. So an upgrade's report shows, say, that `cpu_percent` rose from 0.54 to 0.71 (+31.5%) while `memory_mib` stayed at 371, without a limit having to fail first. The JSON has the same under `comparison.metrics` for a pipeline to act on, and the console summary names the largest change:
+
+```text
+Since 101.26091: 0 regressed, 0 fixed; 3 numbers changed, 18 unchanged; the most: rhel9 resource_usage cpu_percent 0.54 to 0.71 (+31.48%).
+```
+
+| Field | Meaning |
+|---|---|
+| `before`, `now` | The value in the earlier report and in this one; `null` when one of them does not have it. |
+| `change`, `change_percent` | Now less before, and that relative to before. `change_percent` is `null` from zero. |
+| `kind` | `rose`, `fell`, `new` (only in this report) or `gone` (only in the earlier one). |
+| `limit` | `within` or `breached` when a limit judged this metric, else `null`. |
+
 ## The report files
 
 The files `test_results_report_formats` asks for (by default `json`, `html`, `markdown` and `junit`) are written to `test_results_report_dir`, with `test_results_report_basename` as the name:

@@ -59,3 +59,21 @@
     - name: Report
       ansible.builtin.include_role:
         name: libre_devops.test_results_report
+
+    # A later run in which the scan took longer, compared with the first: the report says what
+    # changed in the numbers.
+    - name: Leave the results of a later run, with a slower scan
+      ansible.builtin.set_fact:
+        demo_checks_test_results: "{{ demo_checks_test_results | combine({'checks': __later_checks}) }}"
+      vars:
+        __later_checks: >-
+          {{ demo_checks_test_results.checks | rejectattr('id', 'equalto', 'timed') | list
+             | union([demo_checks_test_results.checks | selectattr('id', 'equalto', 'timed') | first
+                      | combine({'metrics': {'duration_seconds': 15.0}})]) }}
+
+    - name: Report the later run, compared with the first
+      ansible.builtin.include_role:
+        name: libre_devops.test_results_report
+      vars:
+        test_results_report_dir: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/report-later"
+        test_results_report_compare_to: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/report/test-results.json"

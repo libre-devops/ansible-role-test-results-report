@@ -109,6 +109,13 @@
 {% for result in moved %}<tr class="{{ 'err' if result.change == 'regressed' }}"><td>{{ result.label }}</td><td><code>{{ result.suite }}/{{ result.id }}</code></td><td>{{ (result.previous.outcome or '') | capitalize }}</td><td>{{ outcome(result.outcome) }}</td></tr>{% endfor %}
 {% for item in c.missing %}<tr class="warn"><td>{{ item.label }}</td><td><code>{{ item.suite }}/{{ item.id }}</code></td><td>{{ (item.outcome or '') | capitalize }}</td><td><span class="pill warn">Not reported</span></td></tr>{% endfor %}
 </tbody></table></div>{% endif %}</section>
+{% set changed = c.metrics | default([]) %}
+{% if changed or c.metrics_unchanged %}
+<section class="panel"><h2>What changed in the numbers</h2><p class="lead">{{ changed | selectattr('kind', 'in', ['rose', 'fell']) | list | length }} changed, {{ c.metrics_unchanged }} unchanged{{ (', ' ~ (changed | selectattr('kind', 'equalto', 'new') | list | length) ~ ' new, ' ~ (changed | selectattr('kind', 'equalto', 'gone') | list | length) ~ ' no longer reported') if changed | selectattr('kind', 'in', ['new', 'gone']) | list }}, since {{ c.previous_title or 'the previous report' }}. The largest relative change is first.</p>
+{% if changed %}{{ toolbar() }}<div class="scroll"><table class="sortable"><thead><tr><th>Host</th><th>Check</th><th>Metric</th><th class="num">Before</th><th class="num">Now</th><th class="num">Change</th><th class="num">Change %</th><th>Limit</th></tr></thead><tbody>
+{% for m in changed %}<tr class="{{ 'err' if m.limit == 'breached' }}"><td>{{ m.label }}</td><td>{{ m.name }}<br><code>{{ m.suite }}/{{ m.id }}</code></td><td><code>{{ m.metric }}</code></td><td class="num">{{ '' if m.before is none else '%g' | format(m.before) }}</td><td class="num">{{ '' if m.now is none else '%g' | format(m.now) }}</td><td class="num">{{ {'new': 'New', 'gone': 'No longer reported'}[m.kind] if m.kind in ['new', 'gone'] else '%+g' | format(m.change) }}</td><td class="num" data-value="{{ '%015.4f' | format(m.change_percent | abs if m.change_percent is not none else (999999999 if m.kind in ['rose', 'fell'] else 0)) }}">{{ ('from zero' if m.kind in ['rose', 'fell'] else '') if m.change_percent is none else ('%+.1f' | format(m.change_percent)) ~ '%' }}</td><td>{% if m.limit == 'breached' %}<span class="pill err">Breached</span>{% elif m.limit == 'within' %}Within{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>{% endif %}</section>
+{% endif %}
 {% endif %}
 
 <section class="panel"><h2>All results</h2>{{ toolbar() }}<div class="scroll"><table class="sortable"><thead><tr>

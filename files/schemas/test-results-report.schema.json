@@ -99,6 +99,30 @@
             "fixed": { "type": "integer", "minimum": 0 },
             "regressed": { "type": "integer", "minimum": 0 },
             "unchanged": { "type": "integer", "minimum": 0 },
+            "metrics_unchanged": { "type": "integer", "minimum": 0, "description": "Metrics with the same value in both reports." },
+            "metrics": {
+              "type": "array",
+              "description": "Each metric that changed, of the checks that ran in both reports: the largest relative change first, then those reported only now (new) or only before (gone).",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["host", "label", "suite", "id", "name", "metric", "before", "now", "change", "change_percent", "kind", "limit"],
+                "properties": {
+                  "host": { "type": "string" },
+                  "label": { "type": "string" },
+                  "suite": { "type": "string" },
+                  "id": { "type": "string" },
+                  "name": { "type": "string" },
+                  "metric": { "type": "string" },
+                  "before": { "type": ["number", "null"] },
+                  "now": { "type": ["number", "null"] },
+                  "change": { "type": ["number", "null"], "description": "Now less before." },
+                  "change_percent": { "type": ["number", "null"], "description": "The change relative to before; null from zero, or when the metric is new or gone." },
+                  "kind": { "enum": ["rose", "fell", "new", "gone"] },
+                  "limit": { "enum": ["within", "breached", null], "description": "Whether a limit on this metric was met, when one judged it." }
+                }
+              }
+            },
             "missing": {
               "type": "array",
               "description": "Checks the earlier report had for a host label that is in this report too, but that this report does not.",

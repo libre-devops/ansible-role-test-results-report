@@ -85,3 +85,21 @@
         that:
           - __verify_hosts.files | map(attribute='path') | map('basename') | sort == ['trr-debian12.json', 'trr-rhel9.json']
         quiet: true
+
+    - name: Check the later run's report says what changed in the numbers
+      ansible.builtin.assert:
+        that:
+          - __verify_later.comparison.metrics_unchanged == 0
+          - __verify_later.comparison.metrics | length == 2
+          - __verify_later.comparison.metrics | map(attribute='label') | sort == ['debian12', 'rhel9']
+          - __verify_later.comparison.metrics | map(attribute='metric') | unique == ['duration_seconds']
+          - __verify_later.comparison.metrics | map(attribute='before') | unique == [12.5]
+          - __verify_later.comparison.metrics | map(attribute='now') | unique == [15.0]
+          - __verify_later.comparison.metrics | map(attribute='change_percent') | unique == [20.0]
+          - __verify_later.comparison.metrics | map(attribute='limit') | unique == ['within']
+          - "'### What changed in the numbers' in __verify_later_markdown"
+          - "'| 12.5 | 15 | +2.5 (+20.0%) | Within |' in __verify_later_markdown"
+        quiet: true
+      vars:
+        __verify_later: "{{ lookup('ansible.builtin.file', __verify_dir ~ '-later/test-results.json') | from_json }}"
+        __verify_later_markdown: "{{ lookup('ansible.builtin.file', __verify_dir ~ '-later/test-results.md') }}"

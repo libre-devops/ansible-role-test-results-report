@@ -65,3 +65,4 @@ overflow:auto;max-height:320px;white-space:pre-wrap;font-size:12px;margin:6px 0}
 footer{color:var(--muted);font-size:12px;padding:0 28px 24px}footer a{color:inherit}
 @media print{.toolbar{display:none}.scroll{max-height:none;overflow:visible}
 header{print-color-adjust:exact;-webkit-print-color-adjust:exact}details{display:block}}
+th.num,td.num{text-align:right;font-variant-numeric:tabular-nums}

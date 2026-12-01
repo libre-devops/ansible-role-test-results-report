@@ -569,6 +569,7 @@ def compare(results: list[dict[str, Any]], previous_report: dict | None) -> dict
             else:
                 result["change"] = "unchanged"
         tally[result["change"]] += 1
+    metrics, unchanged = metric_changes(results)
     labels_now = {r["label"] for r in results}
     missing = [
         {"label": label, "suite": suite, "id": check_id, "outcome": item.get("outcome")}
@@ -581,7 +582,65 @@ def compare(results: list[dict[str, Any]], previous_report: dict | None) -> dict
         "previous_generated": previous_report.get("generated"),
         **tally,
         "missing": missing,
+        "metrics": metrics,
+        "metrics_unchanged": unchanged,
     }
+
+
+def metric_changes(results: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
+    """How each number moved since the earlier report, for checks that ran both times.
+
+    Every metric of a result matched in the earlier report: its value then and now, the change, and
+    whether a limit judged it. A metric that moved is listed, the largest relative change first,
+    then any reported only now or only before; one that did not move is only counted.
+    """
+    changes, unchanged = [], 0
+    for result in results:
+        previous = result.get("previous")
+        if not previous or previous.get("status") == "skipped" or result["status"] == "skipped":
+            continue
+        before_all, now_all = previous.get("metrics") or {}, result.get("metrics") or {}
+        limits = {entry["metric"]: entry for entry in result.get("limits", []) if entry.get("evaluated")}
+        for metric in sorted(set(before_all) | set(now_all)):
+            before, now = before_all.get(metric), now_all.get(metric)
+            if is_number(before) and is_number(now):
+                if now == before:
+                    unchanged += 1
+                    continue
+                change = now - before
+                kind = "rose" if change > 0 else "fell"
+                percent = round(change / abs(before) * 100, 2) if before else None
+                change = round(change, 6)
+            elif is_number(now):
+                kind, change, percent, before = "new", None, None, None
+            elif is_number(before):
+                kind, change, percent, now = "gone", None, None, None
+            else:
+                continue
+            limit = limits.get(metric)
+            changes.append(
+                {
+                    "host": result["host"],
+                    "label": result["label"],
+                    "suite": result["suite"],
+                    "id": result["id"],
+                    "name": result["name"],
+                    "metric": metric,
+                    "before": before,
+                    "now": now,
+                    "change": change,
+                    "change_percent": percent,
+                    "kind": kind,
+                    "limit": None if limit is None else ("breached" if limit["breaches"] else "within"),
+                }
+            )
+
+    def order(entry: dict[str, Any]) -> tuple:
+        moved = entry["kind"] in ("rose", "fell")
+        size = math.inf if entry["change_percent"] is None else abs(entry["change_percent"])
+        return (not moved, -size if moved else 0, entry["label"], entry["suite"], entry["id"], entry["metric"])
+
+    return sorted(changes, key=order), unchanged
 
 
 def build_report(
@@ -1070,6 +1129,18 @@ def console_lines(report: dict[str, Any], files: dict[str, str]) -> list[str]:
             f"{plural(tally['warning'], 'warning')}, {tally['waived']} waived, {tally['skipped']} skipped)"
         )
         lines.append(line + (f". {' '.join(host['reasons'])}" if host["reasons"] else ""))
+    comparison = report.get("comparison")
+    if comparison:
+        moved = [m for m in comparison["metrics"] if m["kind"] in ("rose", "fell")]
+        line = (
+            f"Since {comparison['previous_title'] or 'the previous report'}: {comparison['regressed']} regressed, "
+            f"{comparison['fixed']} fixed; {plural(len(moved), 'number')} changed, {comparison['metrics_unchanged']} unchanged"
+        )
+        if moved:
+            top = moved[0]
+            step = "from zero" if top["change_percent"] is None else f"{top['change_percent']:+g}%"
+            line += f"; the most: {top['label']} {top['id']} {top['metric']} {top['before']:g} to {top['now']:g} ({step})"
+        lines.append(line + ".")
     for name in ("html", "markdown", "json", "junit", "csv", "dotenv", "metrics", "gitlab_annotations"):
         if name in files:
             lines.append(f"{name}: {files[name]}")
