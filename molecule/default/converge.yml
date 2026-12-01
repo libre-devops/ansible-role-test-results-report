@@ -77,3 +77,4 @@
       vars:
         test_results_report_dir: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/report-later"
         test_results_report_compare_to: "{{ lookup('ansible.builtin.env', 'MOLECULE_EPHEMERAL_DIRECTORY') }}/report/test-results.json"
+        test_results_report_facts: [demo_checks_test_results]

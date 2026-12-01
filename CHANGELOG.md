@@ -4,6 +4,12 @@ Notable changes to this role. The format follows [Keep a Changelog](https://keep
 
 ## Unreleased
 
+## 1.1.1 - 2026-12-01
+
+### Fixed
+
+- Checking that the facts named in `test_results_report_facts` exist no longer reads the internal `vars` dictionary, which ansible-core 2.19 and later deprecate (it goes in 2.24) with a warning on every run; it uses the `varnames` lookup.
+
 ## 1.1.0 - 2026-12-01
 
 ### Added

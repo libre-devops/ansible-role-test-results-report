@@ -18,14 +18,19 @@
     # Delegated tasks run under the controller's own Python, whatever the host uses.
     ansible_python_interpreter: "{{ ansible_playbook_python }}"
   block:
+    # The varnames lookup, not the vars dictionary, which ansible-core deprecates (gone in 2.24).
     - name: Check the named result facts exist
       ansible.builtin.assert:
         that:
-          - test_results_report_facts | reject('in', vars) | list | length == 0
+          - __test_results_report_missing | length == 0
         fail_msg: >-
           test_results_report_facts names facts this host does not have:
-          {{ test_results_report_facts | reject('in', vars) | join(', ') }}. Did the checks role run on it?
+          {{ __test_results_report_missing | join(', ') }}. Did the checks role run on it?
         quiet: true
+      vars:
+        __test_results_report_missing: >-
+          {{ test_results_report_facts | reject('in', query('ansible.builtin.varnames',
+             '^(' ~ (test_results_report_facts | map('regex_escape') | join('|')) ~ ')$')) | list }}
       when: test_results_report_facts | length > 0
 
     - name: Find this host's results
