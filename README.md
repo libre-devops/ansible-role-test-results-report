@@ -309,6 +309,10 @@ Every result in the JSON carries both what the checks role reported (`reported_s
 
 The report is generated: give each run's `test-results.html` to the people who need it, attach it to a change record, or publish it beside the pipeline's artifacts. Nothing has to be served. Its look comes from [`templates/test-results.html.j2`](./templates/test-results.html.j2) and [`files/html/`](./files/html/). For your own branding or layout, copy the template and point `test_results_report_html_template` at it. It renders the same JSON report, with every value escaped.
 
+Each suite has a panel of its own, in the order the hosts reported them: its name, how many checks passed, failed or were skipped, when it started and finished and how long it took, its properties, and its checks. So a pipeline that reports each stage as a suite reads stage by stage. A failed check's **More** (its output, what to do, its documentation) is open; a passed one's is closed.
+
+A property or `docs` value becomes a link when it is a web address (`https://...`) or a relative path to a file beside the report: a path with a directory in it that ends in a file's extension or a `/`, such as `../logs/build.log` or `evidence/rhel9/`. Keep such files in the same artifact as the report and the links work wherever it is unpacked. Anything else, a `javascript:` or `data:` value among them, stays text.
+
 ## Reading the report in a pipeline
 
 The JSON is meant to be queried. Some `jq` examples:

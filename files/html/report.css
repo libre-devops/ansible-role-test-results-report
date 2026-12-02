@@ -66,3 +66,4 @@ footer{color:var(--muted);font-size:12px;padding:0 28px 24px}footer a{color:inhe
 @media print{.toolbar{display:none}.scroll{max-height:none;overflow:visible}
 header{print-color-adjust:exact;-webkit-print-color-adjust:exact}details{display:block}}
 th.num,td.num{text-align:right;font-variant-numeric:tabular-nums}
+.props{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:10px 14px 0;font-size:13px}.props dt{color:var(--muted)}.props dd{margin:0;overflow-wrap:anywhere}.suite .lead .pill{margin-right:4px}

@@ -4,6 +4,17 @@ Notable changes to this role. The format follows [Keep a Changelog](https://keep
 
 ## Unreleased
 
+## 1.2.0 - 2026-12-02
+
+### Changed
+
+- The HTML shows each suite in a panel of its own, with its counts, when it started and finished, how long it took and its properties at its head, then its checks, instead of one table of every result and a separate table of properties. A pipeline that reports each stage as a suite now reads stage by stage.
+- A failed or errored check's **More** is open in the HTML.
+
+### Added
+
+- Relative links: a property or `docs` value that is a relative path to a file beside the report (with a directory in it, ending in a file's extension or a `/`) is a link in the HTML, as web links already were, so a report can point at the logs and other reports in its artifact.
+
 ## 1.1.1 - 2026-12-01
 
 ### Fixed

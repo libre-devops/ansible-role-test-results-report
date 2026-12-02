@@ -22,9 +22,12 @@
 {%- macro metrics(result) -%}
 {{ result.metrics | dictsort | map('join', '=') | join(', ') }}
 {%- endmacro -%}
+{%- macro value(item) -%}
+{%- if item is link %}<a href="{{ item }}" rel="noopener noreferrer">{{ item }}</a>{% else %}{{ item if item is string else (item | tojson) }}{% endif %}
+{%- endmacro -%}
 {%- macro more(result) -%}
 {%- if result.expected or result.actual or result.remediation or result.docs or result.output or result.waiver or result.expired_waiver or result.limits %}
-<details><summary>More</summary><dl>
+<details{{ ' open' if result.outcome in ['failed', 'error'] }}><summary>More</summary><dl>
 {%- if result.expected %}<dt>Expected</dt><dd>{{ result.expected }}</dd>{% endif %}
 {%- if result.actual %}<dt>Actual</dt><dd>{{ result.actual }}</dd>{% endif %}
 {%- if result.remediation %}<dt>What to do</dt><dd>{{ result.remediation }}</dd>{% endif %}
@@ -118,20 +121,25 @@
 {% endif %}
 {% endif %}
 
-<section class="panel"><h2>All results</h2>{{ toolbar() }}<div class="scroll"><table class="sortable"><thead><tr>
-<th>Host</th><th>Suite</th><th>Check</th><th>Category</th><th>Severity</th><th>Outcome</th><th>Detail</th><th>Metrics</th>
+{% set several = report.hosts | length > 1 %}
+{% for host in report.hosts %}
+{% if host.missing %}<section class="panel"><h2>{{ host.host }}</h2><p class="lead">No results: the host was unreachable, failed before the checks ran, or ran no checks role.</p></section>{% endif %}
+{% for suite in report.suites if suite.host == host.host %}
+{% set rows = report.results | selectattr('host', 'equalto', host.host) | selectattr('suite', 'equalto', suite.suite) | list %}
+<section class="panel suite"><h2>{{ suite.name }}{% if several %} <span class="muted">on {{ host.host }}{{ (' (' ~ host.label ~ ')') if host.label != host.host }}</span>{% endif %}</h2>
+<p class="lead">{% for name in ['passed', 'failed', 'error', 'warning', 'waived', 'skipped'] %}{% set n = rows | selectattr('outcome', 'equalto', name) | list | length %}{% if n %}<span class="pill {{ {'passed': 'ok', 'failed': 'err', 'error': 'err', 'warning': 'warn'}.get(name, 'muted') }}">{{ (n | plural(name)) if name in ['error', 'warning'] else (n ~ ' ' ~ name) }}</span> {% endif %}{% endfor %}
+{%- if suite.started %} {{ suite.started | replace('T', ' ') | replace('Z', '') }}{{ (' to ' ~ (suite.finished | replace('T', ' ') | replace('Z', ''))) if suite.finished }} UTC{{ (', ' ~ (suite.duration_seconds | duration)) if suite.duration_seconds }}{% endif %}</p>
+{% if suite.properties %}<dl class="props">{% for key, item in suite.properties | dictsort %}<dt>{{ key }}</dt><dd>{{ value(item) }}</dd>{% endfor %}</dl>{% endif %}
+{% if rows %}{{ toolbar() }}<div class="scroll"><table class="sortable"><thead><tr>
+<th>Check</th><th>Category</th><th>Severity</th><th>Outcome</th><th>Detail</th><th>Metrics</th>
 </tr></thead><tbody>
-{% for result in report.results %}
+{% for result in rows %}
 <tr{{ (' class="' ~ ('warn' if result.outcome == 'warning' else 'err') ~ '"') | safe if result.outcome in ['failed', 'error', 'warning'] }}>
-<td class="nowrap">{{ result.host }}</td><td>{{ result.suite }}</td><td>{{ result.name }}<br><code>{{ result.id }}</code></td><td>{{ result.category or '' }}</td>
+<td>{{ result.name }}<br><code>{{ result.id }}</code></td><td>{{ result.category or '' }}</td>
 {{ severity(result) }}<td>{{ outcome(result.outcome) }}</td><td>{{ result.detail or '' }}{{ more(result) }}</td><td><code>{{ metrics(result) }}</code></td></tr>
 {% endfor %}
-</tbody></table></div></section>
-
-{% for suite in report.suites if suite.properties %}
-{% if loop.first %}<section class="panel"><h2>What was tested</h2>{{ toolbar() }}<div class="scroll"><table class="sortable"><thead><tr><th>Host</th><th>Suite</th><th>Property</th><th>Value</th></tr></thead><tbody>{% endif %}
-{% for key, value in suite.properties | dictsort %}<tr><td class="nowrap">{{ suite.host }}</td><td>{{ suite.name }}</td><td>{{ key }}</td><td>{{ value if value is string else (value | tojson) }}</td></tr>{% endfor %}
-{% if loop.last %}</tbody></table></div></section>{% endif %}
+</tbody></table></div>{% endif %}</section>
+{% endfor %}
 {% endfor %}
 
 <section class="panel"><h2>How it was judged</h2><div class="scroll"><table class="kv"><tbody>

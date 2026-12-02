@@ -924,6 +924,34 @@ def render_markdown(report: dict[str, Any], template_path: Path, output_limit: i
 
 HTML_ASSETS = Path(__file__).resolve().parent / "html"
 
+# A relative path to a file the report sits beside, such as a log or another report in the same
+# artefact: no scheme (so no colon), not absolute and not protocol-relative.
+RELATIVE_LINK = re.compile(r"^[A-Za-z0-9_.~-][A-Za-z0-9_.~/+-]*$")
+
+
+def is_link(value: Any) -> bool:
+    """Whether the HTML makes a value a link: a web link, or a relative path to a file beside the
+    report. A javascript: or data: value in the results stays text."""
+    if not isinstance(value, str):
+        return False
+    if re.match(r"^https?://[^\s\"'<>]+$", value):
+        return True
+    # A path with a directory in it that ends in a file's extension or a slash, so that a value
+    # such as rhel/9/prod stays text.
+    return RELATIVE_LINK.match(value) is not None and "/" in value and re.search(r"(\.[A-Za-z0-9]{1,8}|/)$", value) is not None
+
+
+def human_duration(seconds: Any) -> str:
+    """Seconds as people say them: 45 s, 1 min 33 s, 2 h 5 min."""
+    if not is_number(seconds):
+        return ""
+    total = int(round(seconds))
+    if total < 60:
+        return f"{total} s"
+    if total < 3600:
+        return f"{total // 60} min {total % 60} s"
+    return f"{total // 3600} h {total % 3600 // 60} min"
+
 
 def csp_hash(text: str) -> str:
     return "'sha256-" + base64.b64encode(hashlib.sha256(text.encode("utf-8")).digest()).decode() + "'"
@@ -959,8 +987,8 @@ def render_html(report: dict[str, Any], template_path: Path, output_limit: int) 
             "number": lambda value: "" if value is None else f"{value:g}",
         }
     )
-    # Only web links become links: a javascript: or data: value in the results stays text.
-    environment.tests["link"] = lambda value: isinstance(value, str) and re.match(r"^https?://[^\s\"'<>]+$", value) is not None
+    environment.filters["duration"] = human_duration
+    environment.tests["link"] = is_link
     content = environment.get_template(template_path.name).render(
         report=report, attention=needing_attention(report), style=style, script=script, policy=policy
     )

@@ -421,6 +421,62 @@ def test_no_numbers_section_without_a_comparison_or_without_metrics(tmp_path):
     assert "What changed in the numbers" not in (tmp_path / "again" / "second" / "test-results.md").read_text()
 
 
+def test_html_shows_each_suite_in_its_own_panel_with_its_times_properties_and_links(tmp_path):
+    steps = suite(
+        [check("done", detail="it ran", output="fine"), check("broke", "failed", "high", output="the error", remediation="read the log")],
+        suite_id="step_1",
+        name="Step 1: build the host",
+        started="2026-11-15T10:00:00Z",
+        finished="2026-11-15T10:01:33Z",
+        properties={
+            "log": "../logs/01-step-1.log",
+            "evidence": "../releases/01-latest/evidence/",
+            "repository": "rhel/9/prod",
+            "script": "javascript:alert(1)",
+            "page": "https://example.org/a",
+        },
+    )
+    write_host(tmp_path, "vm1", [steps, suite([check("other")], suite_id="other")])
+    report_for(tmp_path)
+    html = (tmp_path / "test-results.html").read_text()
+    assert html.count('<section class="panel suite">') == 2
+    assert "<h2>Step 1: build the host</h2>" in html
+    assert "2026-11-15 10:00:00 to 2026-11-15 10:01:33 UTC, 1 min 33 s" in html
+    assert '<a href="../logs/01-step-1.log" rel="noopener noreferrer">' in html
+    assert '<a href="../releases/01-latest/evidence/" rel="noopener noreferrer">' in html
+    assert '<a href="https://example.org/a" rel="noopener noreferrer">' in html
+    assert "<dd>rhel/9/prod</dd>" in html and "<dd>javascript:alert(1)</dd>" in html
+    # The failed check's More is open, under Needs attention and in its suite; the passed one's is not.
+    assert html.count("<details open>") == 2 and html.count("<details><summary>More</summary>") == 1
+    assert "What was tested" not in html
+
+
+@pytest.mark.parametrize(
+    ("value", "linked"),
+    [
+        ("https://example.org/report", True),
+        ("../logs/01-step-1.log", True),
+        ("releases/01-latest/test-results/test-results.html", True),
+        ("evidence/mde-test/", True),
+        ("rhel/9/prod", False),
+        ("running", False),
+        ("101.26101.0000-1", False),
+        ("/etc/passwd", False),
+        ("//evil.example/x.js", False),
+        ("javascript:alert(1)", False),
+        ("data:text/html,x", False),
+        ("logs/a b.log", False),
+    ],
+)
+def test_which_values_become_links(value, linked):
+    assert trr.is_link(value) is linked
+
+
+@pytest.mark.parametrize(("seconds", "text"), [(0, "0 s"), (45.4, "45 s"), (93, "1 min 33 s"), (7500, "2 h 5 min"), (None, "")])
+def test_durations_read_as_people_say_them(seconds, text):
+    assert trr.human_duration(seconds) == text
+
+
 def test_compare_to_must_be_a_report(tmp_path):
     (tmp_path / "other.json").write_text("{}")
     with pytest.raises(trr.RequestError, match="is not a libre_devops.test_results_report/v1 report"):
