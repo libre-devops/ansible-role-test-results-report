@@ -4,6 +4,12 @@ Notable changes to this role. The format follows [Keep a Changelog](https://keep
 
 ## Unreleased
 
+## 1.2.1 - 2026-12-02
+
+### Changed
+
+- About this run, the report's properties, is at the top of the HTML and the Markdown, under the verdict, instead of at the end, so what was tested (a version, a scenario, a pipeline run) is the first thing read.
+
 ## 1.2.0 - 2026-12-02
 
 ### Changed

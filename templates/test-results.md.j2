@@ -21,6 +21,16 @@
 
 {% if report.verdict == 'passed' %}**Passed.**{% else %}**FAILED.**{% endif %} {{ s.hosts_passed }} of {{ s.hosts | plural('host') }} passed. {{ s.ran | plural('check') }} ran: {{ s.passed }} passed{{ (', ' ~ s.failed ~ ' failed') if s.failed }}{{ (', ' ~ (s.error | plural('error'))) if s.error }}{{ (', ' ~ (s.warning | plural('warning'))) if s.warning }}{{ (', ' ~ s.waived ~ ' waived') if s.waived }}{{ ('; ' ~ s.skipped ~ ' skipped') if s.skipped }}.
 
+{% if report.properties %}
+## About this run
+
+| Property | Value |
+|---|---|
+{% for key, value in report.properties | dictsort %}
+| {{ key | cell }} | {{ (value if value is string else (value | tojson)) | cell }} |
+{% endfor %}
+
+{% endif %}
 {% if report.verdict == 'failed' %}
 ## Why it failed
 
@@ -195,16 +205,6 @@ _The full results table is left out here to keep the summary within GitHub's siz
 |---|---|---|---|---|---:|
 {% for waiver in report.waivers %}
 | {{ waiver.check | code }}{{ (' (' ~ (waiver.suite | cell) ~ ')') if waiver.suite != '*' }}{{ (' on ' ~ (waiver.hosts | join(', ') | cell)) if waiver.hosts != ['*'] }} | {{ waiver.reason | cell }} | {{ waiver.reference | cell }} | {{ waiver.expires or 'Never' }} | {{ {'active': 'Applied', 'unused': 'Unused', 'expired': '**Expired**: not applied'}[waiver.state] }} | {{ waiver.matched }} |
-{% endfor %}
-
-{% endif %}
-{% if report.properties %}
-## About this run
-
-| Property | Value |
-|---|---|
-{% for key, value in report.properties | dictsort %}
-| {{ key | cell }} | {{ (value if value is string else (value | tojson)) | cell }} |
 {% endfor %}
 
 {% endif %}

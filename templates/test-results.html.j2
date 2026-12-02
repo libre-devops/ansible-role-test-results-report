@@ -61,6 +61,7 @@
 <div class="card"><b>{{ s.skipped }}</b><span>skipped</span></div>
 {% if s.pass_rate is not none %}<div class="card"><b>{{ s.pass_rate | number }}%</b><span>pass rate</span></div>{% endif %}
 </div>
+{% if report.properties %}<section class="panel"><h2>About this run</h2><dl class="props">{% for key, item in report.properties | dictsort %}<dt>{{ key }}</dt><dd>{{ value(item) }}</dd>{% endfor %}</dl></section>{% endif %}
 {% if report.verdict == 'failed' %}
 <div class="notes">
 {% for host in report.hosts if host.verdict == 'failed' %}<p><b>{{ host.host }}</b>: {{ host.reasons | join(' ') }}</p>{% endfor %}
@@ -151,7 +152,6 @@
 <tr><td>Expected checks</td><td>{{ report.policy.expected_checks | join(', ') or 'None' }}</td></tr>
 {% for limit in report.limits %}<tr><td>Limit on <code>{{ limit.check }}</code> {{ limit.metric }}</td><td>{{ [('at least ' ~ (limit.min | number)) if limit.min is not none, ('at most ' ~ (limit.max | number)) if limit.max is not none, ('rises at most ' ~ (limit.max_increase_percent | number) ~ '%') if limit.max_increase_percent is not none, ('falls at most ' ~ (limit.max_decrease_percent | number) ~ '%') if limit.max_decrease_percent is not none] | select | join(', ') }}; checked {{ limit.evaluated }}, breached {{ limit.breached }}, could not check {{ limit.not_evaluated }}</td></tr>{% endfor %}
 {% for waiver in report.waivers %}<tr><td>Waiver for <code>{{ waiver.check }}</code></td><td>{{ waiver.reason }}{{ (' (' ~ waiver.reference ~ ')') if waiver.reference }}; {{ {'active': 'applied', 'unused': 'unused', 'expired': 'EXPIRED, not applied'}[waiver.state] }}{{ (', expires ' ~ waiver.expires) if waiver.expires }}; used {{ waiver.matched }}</td></tr>{% endfor %}
-{% for key, value in report.properties | dictsort %}<tr><td>{{ key }}</td><td>{% if value is link %}<a href="{{ value }}" rel="noopener noreferrer">{{ value }}</a>{% else %}{{ value if value is string else (value | tojson) }}{% endif %}</td></tr>{% endfor %}
 </tbody></table></div></section>
 </main>
 <footer>Generated {{ report.generated }} by libre_devops.test_results_report ({{ report.schema }}). Outcomes: Failed and Error count against the verdict; Warning is a failure below the severity threshold; Waived is a failure a waiver accepts; Skipped did not run. The JSON report has every field.</footer>

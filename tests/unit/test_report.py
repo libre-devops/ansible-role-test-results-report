@@ -619,7 +619,8 @@ def test_html_is_one_self_contained_page_that_runs_only_its_own_style_and_script
     assert "<b>bold</b>" not in page and "Demo &lt;b&gt;bold&lt;/b&gt;" in page
     assert "a \\| b" not in page and "a | b &lt;c&gt;" in page
     hrefs = [a["href"] for tag, a in found.tags if tag == "a"]
-    assert hrefs == ["https://example.org/doc", "https://example.org/doc", "https://example.org/run/1"]
+    # About this run is at the top, so the run's link comes before the check's documentation.
+    assert hrefs == ["https://example.org/run/1", "https://example.org/doc", "https://example.org/doc"]
     assert "javascript:alert(1)" in page  # shown as text, not as a link
     assert re.search(r'<span class="verdict err">FAILED</span>', page)
 
